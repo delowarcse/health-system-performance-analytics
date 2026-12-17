@@ -1,0 +1,12 @@
+sources:
+  - name: raw
+    description: Monthly source extracts appended as delivered (see src/hspa/runner/loader.py).
+    tables:
+      - name: ed_visits
+        description: ED information system extract. A visit still in the department at month end arrives with record_version 1 and no departure; the completed record (version 2) arrives in the next batch.
+      - name: admissions
+        description: Inpatient admission extract; discharge fields are completed in the batch of the discharge month.
+      - name: facilities
+        description: Full facility reference snapshot in every batch; updated_at is when the current attributes took effect.
+      - name: patients
+        description: Pseudonymous patient registry (token, birth year, sex, home zone, chronic condition count).

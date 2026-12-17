@@ -1,0 +1,23 @@
+models:
+  - name: int_ed_visits_enriched
+    description: ED intervals (wait to physician, length of stay, boarding) and flags (LWBS, admitted, 72-hour return, frequent user).
+    columns:
+      - name: visit_id
+        tests: [unique]
+      - name: wait_to_physician_min
+        tests: [{range: {min: 0, max: 2880}}]
+      - name: ed_los_min
+        tests: [{range: {min: 0, max: 10080}}]
+      - name: boarding_min
+        tests: [{range: {min: 0}}]
+
+  - name: int_admissions_enriched
+    description: Inpatient stays with index-stay eligibility and 30-day unplanned readmission flags.
+    tests:
+      - expression_is_true:
+          expression: NOT is_readmitted_30d OR discharge_ts IS NOT NULL
+    columns:
+      - name: admission_id
+        tests: [unique]
+      - name: los_days
+        tests: [{range: {min: 0, max: 365}}]

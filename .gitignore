@@ -1,0 +1,19 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.DS_Store
+
+# generated: rebuilt by `make all`
+/data/
+/target/
+tableau/extracts/ed_star.hyper
+tableau/extracts/*.log
+hyperd*.log
+
+# secrets
+.env
+*.p8
+rsa_key*

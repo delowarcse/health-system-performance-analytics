@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hspa"
+version = "1.0.0"
+description = "Health system performance analytics: Snowflake SQL star schema, Python analytics, Tableau extracts and a web dashboard for ED and inpatient flow."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+  "duckdb>=1.1",
+  "sqlglot>=25",
+  "jinja2>=3.1",
+  "pyyaml>=6",
+  "pandas>=2.2",
+  "numpy>=1.26",
+  "scipy>=1.12",
+  "statsmodels>=0.14",
+  "scikit-learn>=1.5",
+  "tableauhyperapi>=0.0.19000",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+snowflake = ["snowflake-connector-python>=3.10"]
+
+[project.scripts]
+hspa = "hspa.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+filterwarnings = ["ignore::FutureWarning", "ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "PD002", "NPY"]
+ignore = ["E501", "SIM108", "B905"]

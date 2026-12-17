@@ -1,0 +1,11 @@
+models:
+  - name: snap_facilities
+    description: SCD Type 2 history of facility attributes, built incrementally batch by batch.
+    tests:
+      - unique_combination: {columns: [facility_code], where: is_current}
+      - expression_is_true: {expression: valid_to > valid_from, where: valid_to IS NOT NULL}
+      - expression_is_true:
+          expression: is_current = (valid_to IS NULL)
+    columns:
+      - name: scd_id
+        tests: [unique, not_null]

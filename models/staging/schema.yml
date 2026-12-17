@@ -1,0 +1,74 @@
+models:
+  - name: stg_ed_visits
+    description: Latest version of each ED visit (incremental MERGE on visit_id).
+    tests:
+      - expression_is_true:
+          expression: departure_ts >= arrival_ts
+          where: departure_ts IS NOT NULL
+      - expression_is_true:
+          expression: physician_assessment_ts >= triage_ts
+          where: physician_assessment_ts IS NOT NULL
+      - expression_is_true:
+          expression: "(disposition = 'IN_DEPARTMENT') = (departure_ts IS NULL)"
+      - row_count_min: {min: 500000}
+      - freshness_days: {column: arrival_ts, max: 1}
+    columns:
+      - name: visit_id
+        description: Source visit identifier.
+        tests: [unique, not_null]
+      - name: facility_code
+        tests: [not_null, {relationships: {to: stg_facilities, field: facility_code}}]
+      - name: patient_id
+        description: Pseudonymous patient token.
+        tests: [not_null, {relationships: {to: stg_patients, field: patient_id}}]
+      - name: ctas_level
+        description: Canadian Triage and Acuity Scale, 1 (resuscitation) to 5 (non-urgent).
+        tests: [not_null, {accepted_values: {values: [1, 2, 3, 4, 5]}}]
+      - name: disposition
+        tests:
+          - not_null
+          - accepted_values: {values: [DISCHARGED, ADMITTED, LWBS, TRANSFERRED, DECEASED, IN_DEPARTMENT]}
+      - name: arrival_mode
+        tests: [{accepted_values: {values: [Ambulance, Walk-in]}}]
+      - name: physician_assessment_ts
+        description: Physician initial assessment (PIA); NULL only when the patient left without being seen.
+        tests:
+          - not_null: {where: "disposition NOT IN ('LWBS', 'IN_DEPARTMENT')"}
+
+  - name: stg_admissions
+    description: Latest version of each inpatient admission (incremental MERGE on admission_id).
+    tests:
+      - expression_is_true:
+          expression: discharge_ts > admit_ts
+          where: discharge_ts IS NOT NULL
+      - unique_combination: {columns: [ed_visit_id], where: ed_visit_id IS NOT NULL}
+    columns:
+      - name: admission_id
+        tests: [unique, not_null]
+      - name: admit_source
+        tests: [not_null, {accepted_values: {values: [ED, Elective, Direct]}}]
+      - name: ed_visit_id
+        description: The ED visit this admission came from (ED admissions only).
+        tests:
+          - relationships: {to: stg_ed_visits, field: visit_id}
+          - not_null: {where: "admit_source = 'ED'", severity: warn}
+      - name: diagnosis_group
+        tests: [not_null]
+
+  - name: stg_patients
+    description: One row per pseudonymous patient.
+    columns:
+      - name: patient_id
+        tests: [unique, not_null]
+      - name: sex
+        tests: [{accepted_values: {values: [F, M]}}]
+      - name: birth_year
+        tests: [not_null, {range: {min: 1920, max: 2026}}]
+
+  - name: stg_facilities
+    description: Current facility attributes from the latest snapshot received.
+    columns:
+      - name: facility_code
+        tests: [unique, not_null]
+      - name: inpatient_beds
+        tests: [{range: {min: 1}}]

@@ -1,0 +1,73 @@
+models:
+  - name: dim_date
+    description: Calendar with Alberta fiscal year (April to March), ISO week and season.
+    columns:
+      - name: date_key
+        tests: [unique, not_null]
+
+  - name: dim_facility
+    description: Type 2 facility dimension (one row per facility version) for point-in-time joins.
+    tests:
+      - row_count_min: {min: 12}
+      - unique_combination: {columns: [facility_code, version]}
+    columns:
+      - name: facility_sk
+        tests: [unique, not_null]
+
+  - name: dim_patient
+    description: Pseudonymous patient dimension.
+    columns:
+      - name: patient_sk
+        tests: [unique, not_null]
+
+  - name: fct_ed_visits
+    description: "Fact table, grain = one ED visit. Joined to the facility version valid at arrival."
+    tests:
+      - expression_is_true:
+          expression: "NOT is_return_72h OR disposition = 'DISCHARGED'"
+    columns:
+      - name: visit_id
+        tests: [unique, not_null]
+      - name: facility_sk
+        tests: [not_null, {relationships: {to: dim_facility, field: facility_sk}}]
+      - name: patient_sk
+        tests: [{relationships: {to: dim_patient, field: patient_sk}}]
+      - name: date_key
+        tests: [not_null, {relationships: {to: dim_date, field: date_key}}]
+      - name: age_band
+        tests: [{accepted_values: {values: ['0-17', '18-44', '45-64', '65-79', '80+']}}]
+
+  - name: fct_admissions
+    description: "Fact table, grain = one inpatient admission, with 30-day readmission outcome."
+    columns:
+      - name: admission_id
+        tests: [unique, not_null]
+      - name: facility_sk
+        tests: [not_null, {relationships: {to: dim_facility, field: facility_sk}}]
+
+  - name: fct_ed_hourly_census
+    description: "Patients in each ED and boarders at the top of every hour (sweep-line running sum)."
+    tests:
+      - unique_combination: {columns: [facility_code, hour_ts]}
+      - expression_is_true: {expression: patients_in_ed >= 0 AND boarders >= 0 AND boarders <= patients_in_ed}
+
+  - name: agg_ed_daily
+    description: Daily ED KPIs by facility with 7- and 28-day rolling volume.
+    tests:
+      - unique_combination: {columns: [facility_code, visit_date]}
+
+  - name: agg_ed_monthly_rollup
+    description: Monthly ED KPIs at facility, zone and province level (GROUPING SETS).
+    tests:
+      - unique_combination: {columns: [month_start, geo_level, geo_key]}
+    columns:
+      - name: geo_level
+        tests: [{accepted_values: {values: [Facility, Zone, Province]}}]
+
+  - name: agg_inpatient_daily_census
+    description: Midnight inpatient census and occupancy against beds in effect that day.
+    tests:
+      - unique_combination: {columns: [facility_code, date_key]}
+    columns:
+      - name: occupancy_pct
+        tests: [{range: {min: 0, max: 150}, severity: warn}]
